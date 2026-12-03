@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import argparse
 
 import aai_documented_remaining_batch as b
 import aai_documented_training_batch as training
@@ -144,15 +145,45 @@ def evaluate(root, persistent, cache):
     print(json.dumps(final), flush=True)
 
 
+def restore_smoke(root, persistent):
+    from pact.revival.allocation_v3 import storage
+    from aai_stage2_fit15_inputs import restore_parent, prepare_cache
+
+    b.require(not root.exists() and not (persistent/'full-evaluation-v1').exists(),
+              'restore_requires_absent_run_and_unstarted_evaluation')
+    receipt = b.read(persistent/'evaluation-smoke-only-v1/summary.sanitized.json')
+    b.require(receipt['status'] == 'EVALUATION_SMOKE_VERIFIED' and
+              receipt['plan_hash'] == b.PLAN and receipt['lock_sha256'] == smoke.LOCK and
+              receipt['bundles']['RECOVERY']['sha256'] == SMOKE_ARCHIVE, 'wrong_smoke_receipt')
+    training.durable(persistent)
+    print('Restoring latest verified snapshot to fresh scratch...', flush=True)
+    storage.restore(persistent, root)
+    plan = b.read(root/'plan.json')
+    b.require(b.digest(plan) == b.PLAN and plan['scratch_root'] == str(root) and
+              b.sha(root/'policy-lock.json') == smoke.LOCK, 'restored_plan_or_lock')
+    b.archive(persistent/'bundles'/f'{b.RUN}-RECOVERY-1795254488882185217.zip', SMOKE_ARCHIVE, root)
+    b.require(len(b.events(root)) == 13034 and not (root/'stages/evaluate.json').exists(),
+              'unexpected_restored_events')
+    print('Rebuilding pinned parent and Q/L/M/R cache...', flush=True)
+    parent = restore_parent(plan, persistent.parent.parent)
+    prepare_cache(root.parent.parent, plan, parent, 'QLMR')
+
+
 def main():
     from pact.artifacts import run_lock
     from pact.revival.gpqa_source.sources import private_path
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--restore-smoke', action='store_true')
+    args = parser.parse_args()
     local = Path(os.environ['PACT_LOCAL'])
     root = local/'runs'/b.RUN
     persistent = Path('/dataset')/os.environ['USER']/'PACT/stage2-documented-step77-recovery-v1'/b.RUN
     for path in (root, persistent):
         private_path(path)
-        b.require(path.is_dir(), 'missing_existing_run')
+    b.require(persistent.is_dir(), 'missing_durable_run')
+    if args.restore_smoke:
+        restore_smoke(root, persistent)
+    b.require(root.is_dir(), 'missing_existing_run')
     os.environ['HF_TOKEN'] = (Path.home()/'.config/pact/hf-token').read_text().strip()
     with run_lock(root):
         evaluate(root, persistent, local/'cache')

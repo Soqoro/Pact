@@ -12,6 +12,7 @@
 #SBATCH --output=pact-full-eval-%j.out
 #SBATCH --error=pact-full-eval-%j.err
 set -euo pipefail
+trap 'rc=$?; printf "Full evaluation launcher stopped at line %s (exit %s)\n" "$LINENO" "$rc" >&2' ERR
 umask 077
 : "${PACT_EVAL_CHECKOUT:?Supply pinned orchestration checkout}"
 : "${PACT_EVAL_COMMIT:?Supply orchestration commit}"
@@ -21,7 +22,14 @@ export PACT_CHECKOUT="$HOME/pact-aai-preflight/checkouts/export-fix-93b89ce38be7
 export PACT_COMMIT=93b89ce38be743acd6a3aa38177237ce99a3eeeb
 export PACT_LOCAL="/local/pact-stage2-documented-export-fixed-$USER"
 test "$(findmnt -n -o TARGET --target /local)" = /local
-test -d "$PACT_LOCAL"
+if [[ "$#" == 1 && "$1" == --restore-smoke ]]; then
+  mkdir -m 700 "$PACT_LOCAL"
+elif [[ "$#" == 0 ]]; then
+  test -d "$PACT_LOCAL"
+else
+  echo "Expected no arguments or --restore-smoke" >&2
+  exit 2
+fi
 exec 9>"$PACT_LOCAL/remaining-branches-batch.lock"
 flock -n 9
 module load apptainer/1.24
@@ -53,4 +61,4 @@ apptainer exec --cleanenv --nv --bind /etc/ssl/certs:/etc/ssl/certs:ro \
   --env "PACT_LOCAL=$PACT_LOCAL" --env "USER=$USER" --env "PYTHONPATH=$PACT_CHECKOUT/src" \
   --env PYTHONDONTWRITEBYTECODE=1 --env OMP_NUM_THREADS=4 \
   "$PACT_COMPAT/ubuntu24.04.sif" "$PACT_ENV/venv/bin/python" -B -u \
-  "$PACT_EVAL_CHECKOUT/tools/aai_documented_full_evaluation.py"
+  "$PACT_EVAL_CHECKOUT/tools/aai_documented_full_evaluation.py" "$@"

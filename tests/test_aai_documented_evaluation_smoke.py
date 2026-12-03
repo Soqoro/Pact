@@ -1,5 +1,6 @@
 import sys
 import tempfile
+from unittest import mock
 import unittest
 from pathlib import Path
 
@@ -63,3 +64,18 @@ class SmokeReview(unittest.TestCase):
         rows[127]['group_id'] = 0
         with self.assertRaises(smoke.b.CheckFailed):
             full.remaining_rows(rows, {'0', '64'})
+
+    def test_restore_refuses_existing_scratch_or_full_evaluation(self):
+        from pact.revival.allocation_v3 import storage
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(storage, 'restore') as restore:
+            root = Path(tmp)/'scratch'
+            persistent = Path(tmp)/'durable'
+            persistent.mkdir()
+            root.mkdir()
+            with self.assertRaises(full.b.CheckFailed):
+                full.restore_smoke(root, persistent)
+            root.rmdir()
+            (persistent/'full-evaluation-v1').mkdir()
+            with self.assertRaises(full.b.CheckFailed):
+                full.restore_smoke(root, persistent)
+            restore.assert_not_called()
