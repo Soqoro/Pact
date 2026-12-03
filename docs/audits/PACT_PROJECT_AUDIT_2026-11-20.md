@@ -1,5 +1,11 @@
 # PACT project audit — 20 November 2026
 
+### Evaluation smoke reviewed on 1 December 2026
+
+Slurm job 1125131 completed in 1h14m36s. The operator-supplied receipt reports 200 new generations, 102,400 reserved output tokens, zero unresolved operations and zero new scores, training forwards or updates. All 11 locked teams participated on one GPQA Main and one LogiQA task. The frozen graph requires 156 calls plus 44 per accepted intervention, so one of the two attacks qualified for exchange. The receipt gives neither the source of that intervention nor a policy accuracy comparison.
+
+The SANITIZED bundle SHA256 is `2d6d643a199e3f743f0164892ab8e6551f56a20ebd49ada15f5bc0be96f0d612`. The RECOVERY bundle SHA256 is `8cce8e869a9d77dd8b233bd36f70ab005007862c8d69dcf83fdea7d83d68af43`. Reusing the smoke leaves 63 tasks per source. At 122 calls per remaining task, full evaluation would require at most 15,372 additional generations and 7,870,464 additional reserved tokens. The resulting policy total can reach 15,572 calls within the frozen 15,616-call ceiling. The full evaluation awaits separate approval.
+
 ### 21 November checkpoint lock
 
 Job 1125084 completed in 10m05s with exit 0:0. The operator-supplied receipt records 11 locked teams, 30 verified trained adapter hashes, three verified S0 adapters and 12,834 verified prior events. The lock added zero generations, diagnostic scores, optimizer updates and training forwards. The job reported all 56 persistent files verified. The lock SHA256 is `50f2aaa21f9716eb2b85999a9b5045ab9c1a6be1ec703c4944c3da27d74fa387` and the RECOVERY bundle SHA256 is `9fc6268f6d44f28f92ec2c3fbf306606d8b96f650258040847a6615ef6d342b5`. Prospective accuracy remains unmeasured. The next decision covers the two-task evaluation smoke only.
@@ -126,3 +132,5 @@ The generation count reconciles as 708 collection calls + 9 ARC branches × 188 
 The next substantive result is the paired policy comparison on the frozen cohort. Until those predictions are scored, the defensible conclusion is a positive Stage I clean development effect and source-dependent Stage II allocation evidence, with the central prospective comparison still open.
 
 **21 November decision.** The operator approved the CPU checkpoint lock after fit 30. The next evidence is its durable lock receipt covering ten trained teams and S0. The prospective smoke requires its own approval after review of that receipt.
+
+**1 December full-evaluation decision.** After reviewing job 1125131, the operator approved one full evaluation batch through the final export. The upper bound is 15,372 additional generations on the 126 remaining frozen tasks. Both smoke tasks count in the paired 128-task analysis. The approval includes zero further training or diagnostic scoring. Comparative results await the verified final report.

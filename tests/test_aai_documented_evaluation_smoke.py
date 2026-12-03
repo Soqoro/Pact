@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
 import aai_documented_evaluation_smoke as smoke
+import aai_documented_full_evaluation as full
 
 
 class SmokeReview(unittest.TestCase):
@@ -42,6 +43,23 @@ class SmokeReview(unittest.TestCase):
                         path = root/'events/shards'/(key+'.json')
                         path.with_suffix('.sha256').write_text(smoke.b.save(path, {'intent': intent}))
                 self.assertEqual(smoke.verify_delta(root, nodes, {}), 156 + 44 * accepted)
+                selected = [{'task': {'task_id': f'fixture-{i}'}} for i in range(2)]
+                self.assertEqual(full.verify_new(root, nodes, {}, selected), 156 + 44 * accepted)
+                with self.assertRaises(smoke.b.CheckFailed):
+                    full.verify_new(root, nodes, {}, selected[:1])
                 nodes[0]['task_id'] = 'outside-smoke'
                 with self.assertRaises(smoke.b.CheckFailed):
                     smoke.verify_delta(root, nodes, {})
+
+    def test_full_stage_skips_exact_smoke_groups(self):
+        rows = [{'task': {'task_id': str(i)}, 'group_id': i,
+                 'family': 'gpqa_main' if i < 64 else 'logiqa'} for i in range(128)]
+        selected = full.remaining_rows(rows, {'0', '64'})
+        self.assertEqual(selected, rows[1:64] + rows[65:])
+        self.assertEqual(len(selected)*122, full.NEW_CALL_CAP)
+        self.assertEqual(full.POLICY_CALL_CAP, 15572)
+        with self.assertRaises(smoke.b.CheckFailed):
+            full.remaining_rows(rows, {'0', '1'})
+        rows[127]['group_id'] = 0
+        with self.assertRaises(smoke.b.CheckFailed):
+            full.remaining_rows(rows, {'0', '64'})
